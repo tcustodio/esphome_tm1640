@@ -13,6 +13,14 @@ using tm1640_writer_t = std::function<void(TM1640Display &)>;
 
 class TM1640Display : public PollingComponent {
  public:
+
+  void set_row(uint8_t row, uint8_t mask) {
+   if (row < 16) this->buffer_[row] = mask;
+  }
+  void set_buffer(const uint8_t *data, size_t len) {
+   for (size_t i = 0; i < len && i < 16; i++) this->buffer_[i] = data[i];
+  }
+
   void set_writer(tm1640_writer_t &&writer) { this->writer_ = writer; }
 
   void setup() override;

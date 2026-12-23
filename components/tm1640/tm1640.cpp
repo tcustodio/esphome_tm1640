@@ -157,9 +157,16 @@ float TM1640Display::get_setup_priority() const { return setup_priority::PROCESS
 void TM1640Display::bit_delay_() { delayMicroseconds(100); }
 
 void TM1640Display::start_() {
+  this->clk_pin_->digital_write(HIGH);
+  this->bit_delay_();
+  this->dio_pin_->digital_write(HIGH);
+  this->bit_delay_();
   this->dio_pin_->digital_write(LOW);
   this->bit_delay_();
+  this->clk_pin_->digital_write(LOW);
+  this->bit_delay_();
 }
+
 
 void TM1640Display::stop_() {
   this->dio_pin_->digital_write(LOW);
