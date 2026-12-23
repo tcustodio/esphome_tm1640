@@ -12,8 +12,8 @@ const uint8_t TM1640_CMD_DATA_FIXED = 0x44;  //!< Display data fixed command
 const uint8_t TM1640_CMD_CTRL = 0x80;  //!< Display control command
 const uint8_t TM1640_CMD_ADDR = 0xC0;  //!< Display address command
 
-const bool HIGH = true;
-const bool LOW  = false;
+//const bool HIGH = true;
+//const bool LOW  = false;
 
 //
 //      A
