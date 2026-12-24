@@ -26,6 +26,7 @@ class TM1640Matrix : public PollingComponent {
   void set_dio_pin(GPIOPin *pin) { this->dio_pin_ = pin; }
   void set_intensity(uint8_t intensity) { this->intensity_ = intensity & 0x07; }
   void set_scroll_interval(uint32_t interval) { this->scroll_interval_ = interval; }
+  void set_orientation(uint16_t orientation) { this->orientation_ = orientation % 360; }
   void set_writer(tm1640_matrix_writer_t &&writer) { this->writer_ = writer; }
 
   void clear();
@@ -55,12 +56,14 @@ class TM1640Matrix : public PollingComponent {
   void render_scroll_();
   size_t text_width_(const std::string &text) const;
   uint8_t glyph_column_(char character, uint8_t column) const;
+  std::string normalize_text_(const std::string &text) const;
 
   GPIOPin *dio_pin_{nullptr};
   GPIOPin *clk_pin_{nullptr};
   uint8_t intensity_{7};
   uint32_t scroll_interval_{100};
   uint32_t last_scroll_ms_{0};
+  uint16_t orientation_{0};
   uint8_t buffer_[8]{0, 0, 0, 0, 0, 0, 0, 0};
   std::string scroll_text_;
   size_t scroll_offset_{0};

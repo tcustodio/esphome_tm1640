@@ -37,6 +37,7 @@ display:
     clk_pin: D5
     dio_pin: D7
     intensity: 5
+    orientation: 0
     scroll_interval: 100ms
     update_interval: 100ms
     lambda: |-

@@ -36,6 +36,7 @@ display:
     clk_pin: D5
     dio_pin: D7
     intensity: 5
+    orientation: 0  # 0, 90, 180, or 270 degrees
     scroll_interval: 100ms
     update_interval: 100ms
     lambda: |-
@@ -55,6 +56,11 @@ it.heart();               // Built-in heart icon.
 it.scroll("Hello");       // Horizontally scroll text.
 it.stop_scroll();
 ```
+
+The matrix text renderer supports ASCII, `%`, Portuguese/Latin diacritic
+characters, `º`, and `°`. Diacritics are converted to their unaccented ASCII
+equivalent because the 5×7 font has no accented glyphs. Unsupported Unicode
+characters are removed.
 
 The 8x8 buffer is a one-byte-per-row bitmap. A custom bitmap can be installed
 from a lambda with:

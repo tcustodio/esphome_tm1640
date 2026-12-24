@@ -88,6 +88,7 @@ void TM1640Matrix::dump_config() {
   ESP_LOGCONFIG(TAG, "TM1640 Matrix:");
   ESP_LOGCONFIG(TAG, "  Intensity: %u", this->intensity_);
   ESP_LOGCONFIG(TAG, "  Scroll interval: %ums", this->scroll_interval_);
+  ESP_LOGCONFIG(TAG, "  Orientation: %u deg", this->orientation_);
   LOG_PIN("  CLK Pin: ", this->clk_pin_);
   LOG_PIN("  DIO Pin: ", this->dio_pin_);
   LOG_UPDATE_INTERVAL(this);
@@ -144,6 +145,11 @@ size_t TM1640Matrix::text_width_(const std::string &text) const {
 }
 
 uint8_t TM1640Matrix::glyph_column_(char character, uint8_t column) const {
+  if (character == '\x7F') {
+    static const uint8_t degree_glyph[5] = {0x06, 0x09, 0x09, 0x06, 0x00};
+    return column < 5 ? degree_glyph[column] : 0;
+  }
+
   unsigned char index = static_cast<unsigned char>(character);
   if (index < ' ' || index > '~')
     index = ' ';
@@ -153,11 +159,110 @@ uint8_t TM1640Matrix::glyph_column_(char character, uint8_t column) const {
   return 0;
 }
 
+std::string TM1640Matrix::normalize_text_(const std::string &text) const {
+  std::string result;
+  result.reserve(text.size());
+
+  for (size_t i = 0; i < text.size();) {
+    unsigned char c = static_cast<unsigned char>(text[i]);
+
+    if (c >= 0xC2 && c <= 0xDF && i + 1 < text.size()) {
+      unsigned char c2 = static_cast<unsigned char>(text[i + 1]);
+      uint16_t codepoint = ((c & 0x1F) << 6) | (c2 & 0x3F);
+      char replacement = '\0';
+
+      switch (codepoint) {
+        case 0x00BA:
+        case 0x00B0:
+          replacement = '\x7F';
+          break;
+        case 0x00C0:
+        case 0x00C1:
+        case 0x00C2:
+        case 0x00C3:
+        case 0x00C4:
+        case 0x00E0:
+        case 0x00E1:
+        case 0x00E2:
+        case 0x00E3:
+        case 0x00E4:
+          replacement = (codepoint >= 0x00E0) ? 'a' : 'A';
+          break;
+        case 0x00C7:
+        case 0x00E7:
+          replacement = (codepoint == 0x00C7) ? 'C' : 'c';
+          break;
+        case 0x00C8:
+        case 0x00C9:
+        case 0x00CA:
+        case 0x00CB:
+        case 0x00E8:
+        case 0x00E9:
+        case 0x00EA:
+        case 0x00EB:
+          replacement = (codepoint >= 0x00E8) ? 'e' : 'E';
+          break;
+        case 0x00CC:
+        case 0x00CD:
+        case 0x00CE:
+        case 0x00CF:
+        case 0x00EC:
+        case 0x00ED:
+        case 0x00EE:
+        case 0x00EF:
+          replacement = (codepoint >= 0x00EC) ? 'i' : 'I';
+          break;
+        case 0x00D2:
+        case 0x00D3:
+        case 0x00D4:
+        case 0x00D5:
+        case 0x00D6:
+        case 0x00F2:
+        case 0x00F3:
+        case 0x00F4:
+        case 0x00F5:
+        case 0x00F6:
+          replacement = (codepoint >= 0x00F2) ? 'o' : 'O';
+          break;
+        case 0x00D9:
+        case 0x00DA:
+        case 0x00DB:
+        case 0x00DC:
+        case 0x00F9:
+        case 0x00FA:
+        case 0x00FB:
+        case 0x00FC:
+          replacement = (codepoint >= 0x00F9) ? 'u' : 'U';
+          break;
+        default:
+          break;
+      }
+
+      if (replacement != '\0')
+        result.push_back(replacement);
+      i += 2;
+      continue;
+    }
+
+    if (c >= 0x80) {
+      i++;
+      while (i < text.size() && (static_cast<unsigned char>(text[i]) & 0xC0) == 0x80)
+        i++;
+      continue;
+    }
+
+    result.push_back(text[i]);
+    i++;
+  }
+
+  return result;
+}
+
 void TM1640Matrix::scroll(const char *text) {
   if (text == nullptr)
     text = "";
 
-  std::string new_text(text);
+  std::string new_text = this->normalize_text_(std::string(text));
   if (new_text != this->scroll_text_) {
     this->scroll_text_ = std::move(new_text);
     this->scroll_offset_ = 0;
@@ -206,7 +311,7 @@ void TM1640Matrix::render_scroll_() {
                          : 0;
     for (uint8_t y = 0; y < 7; y++) {
       if (pixels & (1 << y))
-        this->buffer_[y] |= (1 << x);
+        this->buffer_[y] |= (1 << (7 - x));
     }
   }
 }
@@ -255,7 +360,34 @@ void TM1640Matrix::display() {
   for (uint8_t row = 0; row < 8; row++) {
     this->start_();
     this->send_byte_(0xC0 | row);
-    this->send_byte_(this->buffer_[row]);
+
+    uint8_t physical_row = 0;
+    for (uint8_t column = 0; column < 8; column++) {
+      uint8_t logical_x;
+      uint8_t logical_y;
+      switch (this->orientation_) {
+        case 90:
+          logical_x = row;
+          logical_y = 7 - column;
+          break;
+        case 180:
+          logical_x = 7 - column;
+          logical_y = 7 - row;
+          break;
+        case 270:
+          logical_x = 7 - row;
+          logical_y = column;
+          break;
+        default:
+          logical_x = column;
+          logical_y = row;
+          break;
+      }
+      if (this->buffer_[logical_y] & (1 << logical_x))
+        physical_row |= (1 << column);
+    }
+
+    this->send_byte_(physical_row);
     this->stop_();
   }
 

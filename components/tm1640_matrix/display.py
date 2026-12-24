@@ -11,6 +11,7 @@ from esphome.const import (
 )
 
 CONF_SCROLL_INTERVAL = "scroll_interval"
+CONF_ORIENTATION = "orientation"
 
 tm1640_ns = cg.esphome_ns.namespace("tm1640")
 TM1640Matrix = tm1640_ns.class_("TM1640Matrix", cg.PollingComponent)
@@ -23,6 +24,7 @@ CONFIG_SCHEMA = disp.BASIC_DISPLAY_SCHEMA.extend(
             cv.uint8_t, cv.Range(min=0, max=7)
         ),
         cv.Optional(CONF_SCROLL_INTERVAL, default="100ms"): cv.positive_time_period_milliseconds,
+        cv.Optional(CONF_ORIENTATION, default=0): cv.one_of(0, 90, 180, 270, int=True),
         cv.Required(CONF_CLK_PIN): pins.gpio_output_pin_schema,
         cv.Required(CONF_DIO_PIN): pins.gpio_output_pin_schema,
     }
@@ -40,6 +42,7 @@ async def to_code(config):
 
     cg.add(var.set_intensity(config[CONF_INTENSITY]))
     cg.add(var.set_scroll_interval(config[CONF_SCROLL_INTERVAL]))
+    cg.add(var.set_orientation(config[CONF_ORIENTATION]))
 
     if CONF_LAMBDA in config:
         lambda_ = await cg.process_lambda(
