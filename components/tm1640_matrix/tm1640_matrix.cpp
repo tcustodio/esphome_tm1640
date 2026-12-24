@@ -141,7 +141,35 @@ void TM1640Matrix::heart() { this->set_bitmap(TM1640_HEART); }
 void TM1640Matrix::stop_scroll() { this->mode_ = DisplayMode::STATIC; }
 
 size_t TM1640Matrix::text_width_(const std::string &text) const {
-  return text.empty() ? 0 : text.size() * 6;
+  if (text.empty())
+    return 0;
+
+  size_t width = 0;
+  for (size_t i = 0; i < text.size(); i++) {
+    unsigned char c = static_cast<unsigned char>(text[i]);
+    unsigned char next = i + 1 < text.size()
+                             ? static_cast<unsigned char>(text[i + 1])
+                             : 0;
+
+    uint8_t glyph_width = 4;
+    if (c == '\x7F' || c == '.' || c == ',' || c == ':' || c == ';')
+      glyph_width = 2;
+    else if (c == ' ' || c == '!' || c == '\'' || c == '|' || c == 'l' ||
+             c == 'i' || c == 'I' || c == 'j')
+      glyph_width = 2;
+    else if (c == '1')
+      glyph_width = 3;
+    else if (c == 'M' || c == 'W' || c == 'm' || c == 'w')
+      glyph_width = 5;
+
+    width += glyph_width + 1;
+
+    if ((c == '1' && (next >= '0' && next <= '9')) ||
+        ((c == 'A' || c == 'V' || c == 'W' || c == 'Y' || c == 'T') &&
+         (next == ' ')))
+      width--;
+  }
+  return width;
 }
 
 uint8_t TM1640Matrix::glyph_column_(char character, uint8_t column) const {
@@ -301,17 +329,53 @@ void TM1640Matrix::render_scroll_() {
       continue;
 
     size_t text_column = source - 8;
-    size_t character_index = text_column / 6;
-    uint8_t glyph_column = text_column % 6;
-    if (character_index >= this->scroll_text_.size())
-      continue;
+    size_t character_offset = 0;
 
-    uint8_t pixels = glyph_column < 5
-                         ? this->glyph_column_(this->scroll_text_[character_index], glyph_column)
-                         : 0;
-    for (uint8_t y = 0; y < 7; y++) {
-      if (pixels & (1 << y))
-        this->buffer_[y] |= (1 << (7 - x));
+    for (size_t character_index = 0; character_index < this->scroll_text_.size(); character_index++) {
+      char character = this->scroll_text_[character_index];
+      unsigned char c = static_cast<unsigned char>(character);
+      unsigned char next = character_index + 1 < this->scroll_text_.size()
+                               ? static_cast<unsigned char>(this->scroll_text_[character_index + 1])
+                               : 0;
+
+      uint8_t glyph_width = 4;
+      if (c == '\x7F' || c == '.' || c == ',' || c == ':' || c == ';')
+        glyph_width = 2;
+      else if (c == ' ' || c == '!' || c == '\'' || c == '|' || c == 'l' ||
+               c == 'i' || c == 'I' || c == 'j')
+        glyph_width = 2;
+      else if (c == '1')
+        glyph_width = 3;
+      else if (c == 'M' || c == 'W' || c == 'm' || c == 'w')
+        glyph_width = 5;
+
+      size_t advance = glyph_width + 1;
+      if ((c == '1' && (next >= '0' && next <= '9')))
+        advance--;
+
+      if (text_column >= character_offset && text_column < character_offset + glyph_width) {
+        uint8_t glyph_column = text_column - character_offset;
+        uint8_t pixels = this->glyph_column_(character, glyph_column);
+
+        for (uint8_t y = 0; y < 7; y++) {
+          if (pixels & (1 << y))
+            this->buffer_[y] |= (1 << (7 - x));
+        }
+
+        if (character == ',' || character == ';') {
+          if (glyph_column == 0)
+            this->buffer_[7] |= (1 << (7 - x));
+        } else if (character == 'g' || character == 'j' || character == 'p' ||
+                   character == 'q' || character == 'y') {
+          if (glyph_column < glyph_width)
+            this->buffer_[7] |= (1 << (7 - x));
+        }
+        break;
+      }
+
+      character_offset += advance;
+      if (text_column < character_offset)
+        break;
     }
   }
 }

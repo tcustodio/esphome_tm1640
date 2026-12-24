@@ -62,6 +62,10 @@ characters, `º`, and `°`. Diacritics are converted to their unaccented ASCII
 equivalent because the 5×7 font has no accented glyphs. Unsupported Unicode
 characters are removed.
 
+Glyphs use variable widths with tracking. Narrow characters such as `1`, `i`,
+and `l` reserve less space, while `M`, `W`, `m`, and `w` reserve more.
+Characters `g`, `j`, `p`, `q`, `y`, comma, and semicolon can use bottom row 7.
+
 The 8x8 buffer is a one-byte-per-row bitmap. A custom bitmap can be installed
 from a lambda with:
 
