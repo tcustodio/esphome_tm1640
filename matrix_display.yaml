@@ -1,0 +1,43 @@
+substitutions:
+  systemName: "matrix-display"
+
+esphome:
+  name: $systemName
+
+esp8266:
+  board: d1_mini
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+logger:
+
+text_sensor:
+  - platform: homeassistant
+    id: matrix_message
+    entity_id: input_text.matrix_message
+
+display:
+  - platform: tm1640_matrix
+    id: matrix
+    clk_pin: D5
+    dio_pin: D7
+    intensity: 5
+    scroll_interval: 100ms
+    update_interval: 100ms
+    lambda: |-
+      it.scroll(id(matrix_message).state.c_str());
