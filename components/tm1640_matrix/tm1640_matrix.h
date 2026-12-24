@@ -56,6 +56,8 @@ class TM1640Matrix : public PollingComponent {
   void render_scroll_();
   size_t text_width_(const std::string &text) const;
   uint8_t glyph_column_(char character, uint8_t column) const;
+  uint8_t glyph_width_(char character) const;
+  bool glyph_has_descender_(char character, uint8_t glyph_column) const;
   std::string normalize_text_(const std::string &text) const;
 
   GPIOPin *dio_pin_{nullptr};

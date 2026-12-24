@@ -150,23 +150,11 @@ size_t TM1640Matrix::text_width_(const std::string &text) const {
     unsigned char next = i + 1 < text.size()
                              ? static_cast<unsigned char>(text[i + 1])
                              : 0;
-
-    uint8_t glyph_width = 4;
-    if (c == '\x7F' || c == '.' || c == ',' || c == ':' || c == ';')
-      glyph_width = 2;
-    else if (c == ' ' || c == '!' || c == '\'' || c == '|' || c == 'l' ||
-             c == 'i' || c == 'I' || c == 'j')
-      glyph_width = 2;
-    else if (c == '1')
-      glyph_width = 3;
-    else if (c == 'M' || c == 'W' || c == 'm' || c == 'w')
-      glyph_width = 5;
+    uint8_t glyph_width = this->glyph_width_(text[i]);
 
     width += glyph_width + 1;
 
-    if ((c == '1' && (next >= '0' && next <= '9')) ||
-        ((c == 'A' || c == 'V' || c == 'W' || c == 'Y' || c == 'T') &&
-         (next == ' ')))
+    if (c == '1' && (next >= '0' && next <= '9'))
       width--;
   }
   return width;
@@ -185,6 +173,49 @@ uint8_t TM1640Matrix::glyph_column_(char character, uint8_t column) const {
   if (column < 5)
     return TM1640_MATRIX_FONT[index][column];
   return 0;
+}
+
+uint8_t TM1640Matrix::glyph_width_(char character) const {
+  unsigned char c = static_cast<unsigned char>(character);
+
+  if (c == '\x7F' || c == '.' || c == ',' || c == ':' || c == ';')
+    return 2;
+  if (c == ' ' || c == '!' || c == '\'' || c == '|' || c == 'l' ||
+      c == 'i' || c == 'I' || c == 'j')
+    return 2;
+  if (c == '1')
+    return 3;
+
+  if (c >= ' ' && c <= '~') {
+    unsigned char index = c - ' ';
+    for (int column = 4; column >= 0; column--) {
+      if (TM1640_MATRIX_FONT[index][column] != 0)
+        return static_cast<uint8_t>(column + 1);
+    }
+  }
+
+  return 1;
+}
+
+bool TM1640Matrix::glyph_has_descender_(char character, uint8_t glyph_column) const {
+  switch (character) {
+    case ',':
+      return glyph_column == 1;
+    case ';':
+      return glyph_column == 1;
+    case 'g':
+      return glyph_column >= 1 && glyph_column <= 3;
+    case 'j':
+      return glyph_column == 1;
+    case 'p':
+      return glyph_column == 0;
+    case 'q':
+      return glyph_column == 3;
+    case 'y':
+      return glyph_column >= 1 && glyph_column <= 3;
+    default:
+      return false;
+  }
 }
 
 std::string TM1640Matrix::normalize_text_(const std::string &text) const {
@@ -337,17 +368,7 @@ void TM1640Matrix::render_scroll_() {
       unsigned char next = character_index + 1 < this->scroll_text_.size()
                                ? static_cast<unsigned char>(this->scroll_text_[character_index + 1])
                                : 0;
-
-      uint8_t glyph_width = 4;
-      if (c == '\x7F' || c == '.' || c == ',' || c == ':' || c == ';')
-        glyph_width = 2;
-      else if (c == ' ' || c == '!' || c == '\'' || c == '|' || c == 'l' ||
-               c == 'i' || c == 'I' || c == 'j')
-        glyph_width = 2;
-      else if (c == '1')
-        glyph_width = 3;
-      else if (c == 'M' || c == 'W' || c == 'm' || c == 'w')
-        glyph_width = 5;
+      uint8_t glyph_width = this->glyph_width_(character);
 
       size_t advance = glyph_width + 1;
       if ((c == '1' && (next >= '0' && next <= '9')))
@@ -362,14 +383,8 @@ void TM1640Matrix::render_scroll_() {
             this->buffer_[y] |= (1 << (7 - x));
         }
 
-        if (character == ',' || character == ';') {
-          if (glyph_column == 0)
-            this->buffer_[7] |= (1 << (7 - x));
-        } else if (character == 'g' || character == 'j' || character == 'p' ||
-                   character == 'q' || character == 'y') {
-          if (glyph_column < glyph_width)
-            this->buffer_[7] |= (1 << (7 - x));
-        }
+        if (this->glyph_has_descender_(character, glyph_column))
+          this->buffer_[7] |= (1 << (7 - x));
         break;
       }
 
