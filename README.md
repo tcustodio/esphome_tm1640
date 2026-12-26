@@ -64,7 +64,6 @@ characters are removed.
 
 Glyphs use variable widths with tracking. Narrow characters such as `1`, `i`,
 and `l` reserve less space, while `M`, `W`, `m`, and `w` reserve more.
-Characters `g`, `j`, `p`, `q`, `y`, comma, and semicolon can use bottom row 7.
 
 ## Debug font bitmaps
 
@@ -74,6 +73,30 @@ Run the font decoder from the repository root:
 python3 tools/debug_font.py --char A --char 1 --char g
 python3 tools/debug_font.py --text "19 30%"
 python3 tools/debug_font.py --all
+```
+
+## Edit a font glyph
+
+Run the interactive terminal editor:
+
+```bash
+python3 tools/edit_font.py A
+python3 tools/edit_font.py g --source components/tm1640_matrix/tm1640_matrix.cpp
+```
+
+Use arrow keys to move the cursor, Space to toggle a pixel, `R` to reset,
+`S` to save, and `C` or Ctrl+C to cancel.
+
+## Preview text layout
+
+Render a text string as an 8x8 matrix without flashing hardware:
+
+```bash
+python3 tools/preview_text.py "19 30%"
+python3 tools/preview_text.py "Olá, gjpy" --orientation 180
+python3 tools/preview_text.py "1 19" --mirror
+python3 tools/preview_text.py "0123456789" --numbers 7x4
+python3 tools/preview_text.py "0123456789" --numbers 6x4
 ```
 
 The 8x8 buffer is a one-byte-per-row bitmap. A custom bitmap can be installed
