@@ -39,6 +39,19 @@ def parse_font(source: Path) -> dict[str, tuple[int, int, int, int, int]]:
 
         font[chr(ascii_number)] = tuple(values)
 
+    degree_match = re.search(
+        r"static\s+const\s+uint8_t\s+TM1640_DEGREE_GLYPH\[5\]\s*="
+        r"\s*\{([^{}]+)\}",
+        text,
+    )
+    if degree_match:
+        values = [
+            int(value, 16)
+            for value in re.findall(r"0x([0-9A-Fa-f]{2})", degree_match.group(1))
+        ]
+        if len(values) == 5:
+            font["\u007F"] = tuple(values)
+
     return font
 
 
@@ -64,7 +77,8 @@ def print_glyph(character: str, columns: tuple[int, int, int, int, int]) -> None
 def print_text(text: str, font: dict[str, tuple[int, int, int, int, int]]) -> None:
     glyphs = []
     for character in text:
-        lookup = "\\" if character == "\\" else character
+        lookup = "\u007F" if character in ("º", "°") else character
+        lookup = "\\" if lookup == "\\" else lookup
         if lookup not in font:
             raise KeyError(f"No font glyph for {character!r}")
         glyphs.append((character, font[lookup]))
@@ -111,7 +125,8 @@ def main() -> None:
         characters = [chr(ascii_number) for ascii_number in range(32, 127)]
 
     for character in characters:
-        lookup = "\\" if character == "\\" else character
+        lookup = "\u007F" if character in ("º", "°") else character
+        lookup = "\\" if lookup == "\\" else lookup
         if lookup not in font:
             print(f"No font glyph for {character!r}")
             continue

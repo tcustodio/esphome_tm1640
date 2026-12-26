@@ -38,11 +38,14 @@ def parse_font(source: Path) -> dict[str, tuple[int, int, int, int, int]]:
         ]
         if len(values) == 5:
             font[chr(ascii_number)] = tuple(values)
+    font["\u007F"] = parse_degree(text)
     return font
 
 
 def glyph_width(character: str, columns: tuple[int, int, int, int, int]) -> int:
-    if character in "\u007F.,:;":
+    if character == "\u007F":
+        return 4
+    if character in ".,:;":
         return 2
     if character in " !'|lijI":
         return 2
@@ -73,8 +76,19 @@ def normalize_text(text: str) -> str:
     return "".join(replacements.get(character, character) for character in text)
 
 
-def degree_columns() -> tuple[int, int, int, int, int]:
-    return (0x06, 0x09, 0x09, 0x06, 0x00)
+def parse_degree(source: str) -> tuple[int, int, int, int, int]:
+    match = re.search(
+        r"static\s+const\s+uint8_t\s+TM1640_DEGREE_GLYPH\[5\]\s*="
+        r"\s*\{([^{}]+)\}",
+        source,
+    )
+    if not match:
+        return (0x06, 0x09, 0x09, 0x06, 0x00)
+    values = [
+        int(value, 16)
+        for value in re.findall(r"0x([0-9A-Fa-f]{2})", match.group(1))
+    ]
+    return tuple(values) if len(values) == 5 else (0x06, 0x09, 0x09, 0x06, 0x00)
 
 
 NUMBER_FONTS_7X4 = {
@@ -141,7 +155,7 @@ def render_text(
 
     for character_index, character in enumerate(text):
         if character == "\u007F":
-            columns = degree_columns()
+            columns = font["\u007F"]
         elif character in font:
             columns = font[character]
         else:
@@ -188,7 +202,7 @@ def render_full_text(
         if custom_number is not None:
             columns = custom_number
         elif character == "\u007F":
-            columns = degree_columns()
+            columns = font["\u007F"]
         elif character in font:
             columns = font[character]
         else:
@@ -218,7 +232,7 @@ def render_full_text(
         if custom_number is not None:
             columns = custom_number
         elif character == "\u007F":
-            columns = degree_columns()
+            columns = font["\u007F"]
         elif character in font:
             columns = font[character]
         else:

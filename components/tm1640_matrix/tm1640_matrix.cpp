@@ -117,6 +117,8 @@ static const uint8_t TM1640_SAD[] =
     {0x3C,0x42,0xA5,0x81,0x99,0xA5,0x42,0x3C};
 static const uint8_t TM1640_HEART[] =
     {0x00,0x66,0xFF,0xFF,0x7E,0x3C,0x18,0x00};
+static const uint8_t TM1640_DEGREE_GLYPH[5] =
+    {0x06, 0x09, 0x09, 0x06, 0x00};
 
 void TM1640Matrix::setup() {
   ESP_LOGCONFIG(TAG, "Setting up TM1640 matrix...");
@@ -209,8 +211,7 @@ size_t TM1640Matrix::text_width_(const std::string &text) const {
 
 uint8_t TM1640Matrix::glyph_column_(char character, uint8_t column) const {
   if (character == '\x7F') {
-    static const uint8_t degree_glyph[5] = {0x06, 0x09, 0x09, 0x06, 0x00};
-    return column < 5 ? degree_glyph[column] : 0;
+    return column < 5 ? TM1640_DEGREE_GLYPH[column] : 0;
   }
 
   unsigned char index = static_cast<unsigned char>(character);
@@ -225,7 +226,9 @@ uint8_t TM1640Matrix::glyph_column_(char character, uint8_t column) const {
 uint8_t TM1640Matrix::glyph_width_(char character) const {
   unsigned char c = static_cast<unsigned char>(character);
 
-  if (c == '\x7F' || c == '.' || c == ',' || c == ':' || c == ';')
+  if (c == '\x7F')
+    return 4;
+  if (c == '.' || c == ',' || c == ':' || c == ';')
     return 2;
   if (c == ' ' || c == '!' || c == '\'' || c == '|' || c == 'l' ||
       c == 'i' || c == 'I' || c == 'j')

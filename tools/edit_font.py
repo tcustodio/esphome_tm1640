@@ -13,6 +13,10 @@ DEFAULT_SOURCE = (
 )
 
 FONT_START = "static const uint8_t TM1640_MATRIX_FONT[][5]"
+DEGREE_PATTERN = re.compile(
+    r"static\s+const\s+uint8_t\s+TM1640_DEGREE_GLYPH\[5\]\s*="
+    r"\s*\{([^{}]+)\}\s*;",
+)
 ENTRY_PATTERN = re.compile(
     r"^\s*\{([^{}]+)\},?\s*//\s*\((\d+)\)\s*(.+?)\s*$",
     re.MULTILINE,
@@ -46,6 +50,16 @@ def parse_source(source: Path) -> tuple[str, dict[int, list[int]], list[str]]:
 
     if not font:
         raise ValueError("No font entries found")
+
+    degree_match = DEGREE_PATTERN.search(text)
+    if degree_match:
+        values = [
+            int(value, 16)
+            for value in re.findall(r"0x([0-9A-Fa-f]{2})", degree_match.group(1))
+        ]
+        if len(values) != 5:
+            raise ValueError(f"Degree glyph has {len(values)} columns")
+        font[127] = values
 
     return text, font, lines
 
@@ -145,6 +159,18 @@ def edit_glyph(character: str, original: list[int]) -> list[int] | None:
 
 def save_glyph(source: Path, ascii_number: int, original_comment: str, values: list[int]) -> None:
     text = source.read_text(encoding="utf-8")
+    if ascii_number == 127:
+        degree_match = DEGREE_PATTERN.search(text)
+        if not degree_match:
+            raise KeyError("Degree glyph declaration not found")
+        replacement = (
+            "static const uint8_t TM1640_DEGREE_GLYPH[5] = "
+            f"{format_glyph(values)};"
+        )
+        text = text[:degree_match.start()] + replacement + text[degree_match.end():]
+        source.write_text(text, encoding="utf-8")
+        return
+
     absolute_start, absolute_end = find_entry(text, ascii_number)
     entry = text[absolute_start:absolute_end]
 
@@ -166,9 +192,12 @@ def main() -> None:
         parser.error("character must be exactly one character")
 
     character = args.character
-    ascii_number = ord(character)
-    if not 32 <= ascii_number <= 126:
-        parser.error("character must be printable ASCII")
+    if character in ("º", "°"):
+        ascii_number = 127
+    else:
+        ascii_number = ord(character)
+        if not 32 <= ascii_number <= 126:
+            parser.error("character must be printable ASCII or º/°")
 
     source_text, font, _ = parse_source(args.source)
     if ascii_number not in font:
