@@ -45,12 +45,8 @@ def parse_font(source: Path) -> dict[str, tuple[int, int, int, int, int]]:
 def glyph_width(character: str, columns: tuple[int, int, int, int, int]) -> int:
     if character == "\u007F":
         return 4
-    if character in ".,:;":
+    if character == " ":
         return 2
-    if character in " !'|lijI":
-        return 2
-    if character == "1":
-        return 3
 
     for column in range(4, -1, -1):
         if columns[column] != 0:
