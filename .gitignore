@@ -5,3 +5,6 @@
 /secrets.yaml
 __pycache__/*
 my_components/tm1640/__pycache__/*
+tools/__pycache__/preview_text.cpython-315.pyc
+tools/__pycache__/debug_font.cpython-315.pyc
+tools/__pycache__/edit_font.cpython-315.pyc

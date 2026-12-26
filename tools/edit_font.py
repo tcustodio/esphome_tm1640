@@ -150,7 +150,7 @@ def save_glyph(source: Path, ascii_number: int, original_comment: str, values: l
 
     comment_match = re.search(r"//.*$", entry)
     comment = comment_match.group(0) if comment_match else f"// ({ascii_number}) {original_comment}"
-    replacement = f"{format_glyph(values)} {comment}"
+    replacement = f"{format_glyph(values)}, {comment}"
 
     text = text[:absolute_start] + replacement + text[absolute_end:]
     source.write_text(text, encoding="utf-8")
